@@ -139,20 +139,52 @@ function normalizeSiteContent(merged: Record<string, unknown>): SiteContent {
   };
 }
 
+/**
+ * Local-only escape hatches for running a feature while it's switched off for
+ * the public — entering registrations taken offline, or collecting video
+ * entries, without opening either on the live site.
+ *
+ * Applied here rather than in isRegistrationOpen()/isVideoUploadOpen(),
+ * because those helpers also run in client components (e.g. Navbar), where a
+ * server-only env var is undefined — flipping it there renders the button
+ * enabled on the server and disabled on the client, which is a hydration
+ * mismatch. Overriding the flags on the content object instead means the
+ * values are already `true` when serialized to the browser, so both sides
+ * agree. It also means the /api/video/* routes, which gate on the same
+ * content, stay consistent with what the UI is showing.
+ *
+ * Deliberately no NEXT_PUBLIC_ prefix: these must never reach the client
+ * bundle or be settable from a deployed environment. Set them in .env.local
+ * for a local run only, never in Vercel.
+ */
+function withLocalOverrides(content: SiteContent): SiteContent {
+  let out = content;
+  if (process.env.REGISTRATION_OPEN_OVERRIDE === "true") {
+    // closesAt cleared too, or a past close date would still gate it shut.
+    out = { ...out, registrationOpen: true, registrationClosesAt: null };
+  }
+  if (process.env.VIDEO_UPLOAD_OPEN_OVERRIDE === "true") {
+    out = { ...out, videoUploadEnabled: true, videoUploadClosesAt: null };
+  }
+  return out;
+}
+
 export const getSiteContent = cache(async (): Promise<SiteContent> => {
   const supabase = getServerReadClient();
-  if (!supabase) return fallbackSiteContent;
+  if (!supabase) return withLocalOverrides(fallbackSiteContent);
 
   const { data, error } = await supabase
     .from("site_content")
     .select("key, value");
-  if (error || !data) return fallbackSiteContent;
+  if (error || !data) return withLocalOverrides(fallbackSiteContent);
 
   // Merge DB key/value pairs over the defaults so missing keys stay populated.
   const overrides = Object.fromEntries(
     data.map((row: { key: string; value: unknown }) => [row.key, row.value]),
   );
-  return normalizeSiteContent({ ...fallbackSiteContent, ...overrides });
+  return withLocalOverrides(
+    normalizeSiteContent({ ...fallbackSiteContent, ...overrides }),
+  );
 });
 
 export const getCategories = cache(async (): Promise<Category[]> => {
