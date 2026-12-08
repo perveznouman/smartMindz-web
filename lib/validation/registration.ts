@@ -32,7 +32,9 @@ export const registrationSchema = z
       .refine((v) => COUNTRY_CODES.includes(v), "Please select a country")
       .default(DEFAULT_COUNTRY_CODE),
     whatsapp: z.string().trim().min(1, "Please enter your WhatsApp number"),
-    event: z.string().trim().min(1, "Please select an event"),
+    events: z
+      .array(z.string().trim().min(1))
+      .min(1, "Please select at least one event"),
     city: z.string().trim().min(2, "Please enter your city").max(80, "Too long"),
   })
   .superRefine((val, ctx) => {

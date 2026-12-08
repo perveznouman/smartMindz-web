@@ -22,11 +22,17 @@ import { getPaymentConfig, buildUpiLink } from "@/lib/data/payment";
 import { COUNTRIES, DEFAULT_COUNTRY_CODE, getCountry } from "@/lib/data/countries";
 import registrationData from "@/lib/data/registration-data.json";
 import { toTitleCase } from "@/lib/utils";
+import {
+  downloadInvoice,
+  INVOICE_NOTE,
+  INVOICE_STATUS,
+  type Invoice,
+} from "@/lib/invoice";
 import type { SiteContent } from "@/lib/types";
 
 type SuccessState = {
-  registrationId: string | null;
-  registrationCode: number | null;
+  registrations: { id: string | null; code: number | null; event: string }[];
+  classYear: string;
   fullName: string;
   eventTitle: string;
   joinLink: string;
@@ -107,13 +113,13 @@ export function RegistrationForm({
       institution: "",
       whatsappCountry: DEFAULT_COUNTRY_CODE,
       whatsapp: "",
-      event: "",
+      events: [],
       city: "",
     },
   });
 
   const selectedCategory = watch("categoryId");
-  const selectedEvent = watch("event");
+  const selectedEvents = watch("events");
   const selectedClassYear = watch("classYear");
   const selectedCountry = watch("whatsappCountry");
   const activeCountry = getCountry(selectedCountry) ?? getCountry(DEFAULT_COUNTRY_CODE)!;
@@ -129,8 +135,8 @@ export function RegistrationForm({
   // Clear the event + class/year if they no longer belong to the new category.
   // Also clear institution when switching to the open category.
   useEffect(() => {
-    if (selectedEvent && !activeCategory?.events.includes(selectedEvent)) {
-      setValue("event", "");
+    if (selectedEvents.some((e) => !activeCategory?.events.includes(e))) {
+      setValue("events", []);
     }
     if (
       selectedClassYear &&
@@ -141,7 +147,7 @@ export function RegistrationForm({
     if (isOpenCategory) {
       setValue("institution", "");
     }
-  }, [activeCategory, selectedEvent, selectedClassYear, isOpenCategory, setValue]);
+  }, [activeCategory, selectedEvents, selectedClassYear, isOpenCategory, setValue]);
 
   // Generate the UPI QR once the payment step is reached.
   useEffect(() => {
@@ -173,8 +179,8 @@ export function RegistrationForm({
         return;
       }
       setSuccess({
-        registrationId: data.registrationId ?? null,
-        registrationCode: data.registrationCode ?? null,
+        registrations: data.registrations,
+        classYear: values.classYear,
         fullName: data.fullName ?? "Friend",
         eventTitle: data.eventTitle,
         joinLink: data.joinLink,
@@ -185,6 +191,15 @@ export function RegistrationForm({
       setServerError("Network error. Please check your connection and retry.");
     }
   }
+
+  const allSelected =
+    !!activeCategory && activeCategory.events.every((e) => selectedEvents.includes(e));
+
+  function selectEvents(events: string[]) {
+    setValue("events", events, { shouldValidate: true });
+  }
+
+  const total = payment.amount * (success?.registrations.length ?? 0);
 
   async function handleCopyUpiId() {
     if (await copyText(payment.upiId)) {
@@ -218,7 +233,9 @@ export function RegistrationForm({
     try {
       const fd = new FormData();
       fd.append("file", paymentFile);
-      if (success?.registrationId) fd.append("registrationId", success.registrationId);
+      for (const r of success?.registrations ?? []) {
+        if (r.id) fd.append("registrationId", r.id);
+      }
       const res = await fetch("/api/register/payment", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
@@ -248,19 +265,54 @@ export function RegistrationForm({
           Join our WhatsApp group for updates, schedule and event details.
         </p>
 
-        {success.registrationCode != null && (
-          <div className="mx-auto mt-5 max-w-xs rounded-2xl border border-brand/30 bg-brand/5 px-6 py-4">
+        <div className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-4 text-left">
+          <div className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.jpeg" alt="SmartMindz logo" className="h-8 w-8 rounded-md object-contain" />
             <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">
-              Your registration number
-            </p>
-            <p className="mt-1 text-4xl font-bold tabular-nums text-brand font-display">
-              {success.registrationCode}
-            </p>
-            <p className="mt-2 text-xs text-content-muted">
-              Save this — it&apos;s your reference for this event.
+              Invoice · Class / Year: {success.classYear}
             </p>
           </div>
-        )}
+          <table className="mt-2 w-full text-sm">
+            <thead className="text-xs text-content-muted">
+              <tr>
+                <th className="py-1 text-left font-medium">Reg. code</th>
+                <th className="py-1 text-left font-medium">Event</th>
+                <th className="py-1 text-right font-medium">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {success.registrations.map((r) => (
+                <tr key={r.event} className="border-t border-brand/20">
+                  <td className="py-1.5 font-bold tabular-nums text-brand">{r.code ?? "—"}</td>
+                  <td className="py-1.5 pr-2 text-content">{r.event}</td>
+                  <td className="py-1.5 text-right tabular-nums">₹{payment.amount}</td>
+                </tr>
+              ))}
+              <tr className="border-t border-brand/20 font-bold">
+                <td className="py-1.5" colSpan={2}>Total</td>
+                <td className="py-1.5 text-right tabular-nums">₹{total}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-content-muted">{INVOICE_STATUS}</p>
+          <p className="mt-2 text-xs font-semibold text-content">{INVOICE_NOTE}</p>
+          <button
+            type="button"
+            onClick={() =>
+              downloadInvoice({
+                fullName: toTitleCase(success.fullName),
+                classYear: success.classYear,
+                amount: payment.amount,
+                items: success.registrations,
+                date: new Date().toLocaleDateString("en-IN"),
+              } satisfies Invoice)
+            }
+            className="btn-outline mt-3 w-full text-sm"
+          >
+            Download invoice
+          </button>
+        </div>
 
         {joinQrUrl && (
           <div className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-4">
@@ -309,16 +361,14 @@ export function RegistrationForm({
         </div>
         <h3 className="mt-5 text-2xl font-bold font-display">{toTitleCase(success.fullName)} Registered! 🎉</h3>
 
-        {success.registrationCode != null && (
-          <div className="mx-auto mt-4 max-w-xs rounded-2xl border border-brand/30 bg-brand/5 px-6 py-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">
-              Your registration number
-            </p>
-            <p className="mt-0.5 text-3xl font-bold tabular-nums text-brand font-display">
-              {success.registrationCode}
-            </p>
-          </div>
-        )}
+        <ul className="mx-auto mt-4 max-w-xs rounded-2xl border border-brand/30 bg-brand/5 px-5 py-3 text-left text-sm">
+          {success.registrations.map((r) => (
+            <li key={r.event} className="flex items-center justify-between gap-3 py-0.5">
+              <span className="text-content">{r.event}</span>
+              <span className="font-bold tabular-nums text-brand">{r.code ?? "—"}</span>
+            </li>
+          ))}
+        </ul>
 
         <p className="mt-4 text-sm text-content-muted">
           One last step for <strong className="text-content">{success.eventTitle}</strong> —
@@ -329,8 +379,10 @@ export function RegistrationForm({
         <div className="mt-5 rounded-2xl border border-brand/30 bg-brand/5 p-4 text-center">
           <p className="text-sm text-content-muted">
             Amount to pay
-            <span className="ml-2 text-lg font-bold text-brand">₹{payment.amount}</span>
-            <span className="ml-1 text-xs text-content-muted">per event</span>
+            <span className="ml-2 text-lg font-bold text-brand">₹{total}</span>
+            <span className="ml-1 text-xs text-content-muted">
+              ({success.registrations.length} × ₹{payment.amount})
+            </span>
           </p>
 
           {qrDataUrl && (
@@ -346,7 +398,7 @@ export function RegistrationForm({
               payer types it — say so, right next to the QR. */}
           <p className="mt-2 text-xs text-content-muted">
             On a computer? Scan this with any UPI app, then enter{" "}
-            <strong className="text-content">₹{payment.amount}</strong>.
+            <strong className="text-content">₹{total}</strong>.
           </p>
 
           <div className="mt-3 rounded-xl border border-brand/30 bg-surface p-3">
@@ -389,7 +441,7 @@ export function RegistrationForm({
           <p className="mt-2 text-xs text-content-muted">
             Open Google Pay, PhonePe, Paytm or your bank app → choose{" "}
             <strong>Pay to UPI ID</strong> → paste the ID above and send{" "}
-            <strong>₹{payment.amount}</strong>.
+            <strong>₹{total}</strong>.
           </p>
         </div>
 
@@ -437,7 +489,7 @@ export function RegistrationForm({
       <div className="mb-6">
         <h3 className="text-2xl font-bold font-display">Register for Independence Fest 2k26</h3>
         <p className="mt-1 text-sm text-content-muted">
-          Pick your category, choose an event and you&apos;re in. It takes a minute.
+          Pick your category, choose your events and you&apos;re in. It takes a minute.
         </p>
       </div>
 
@@ -459,24 +511,45 @@ export function RegistrationForm({
           {errors.categoryId && <p className="mt-1 text-xs text-danger">{errors.categoryId.message}</p>}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="event" className="label-field">Event</label>
-            <select
-              id="event"
-              className="input-field"
-              disabled={!activeCategory}
-              {...register("event")}
-            >
-              <option value="">
-                {!activeCategory ? "Select a category first" : "Select event…"}
-              </option>
-              {activeCategory?.events.map((e) => (
-                <option key={e} value={e}>{e}</option>
-              ))}
-            </select>
-            {errors.event && <p className="mt-1 text-xs text-danger">{errors.event.message}</p>}
-          </div>
+        <div className="grid gap-4">
+          <fieldset>
+            <legend className="label-field">Events</legend>
+            {!activeCategory ? (
+              <p className="input-field text-content-muted">Select a category first</p>
+            ) : (
+              <div className="input-field space-y-2 !rounded-2xl">
+                <label className="flex items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-current"
+                    checked={allSelected}
+                    onChange={(e) =>
+                      selectEvents(e.target.checked ? [...activeCategory.events] : [])
+                    }
+                  />
+                  All
+                </label>
+                {activeCategory.events.map((name) => (
+                  <label key={name} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-current"
+                      checked={selectedEvents.includes(name)}
+                      onChange={(e) =>
+                        selectEvents(
+                          activeCategory.events.filter((x) =>
+                            x === name ? e.target.checked : selectedEvents.includes(x),
+                          ),
+                        )
+                      }
+                    />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            )}
+            {errors.events && <p className="mt-1 text-xs text-danger">{errors.events.message}</p>}
+          </fieldset>
 
           <div>
             <label htmlFor="classYear" className="label-field">Class / Year</label>

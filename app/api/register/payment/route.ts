@@ -16,9 +16,9 @@ const ALLOWED_TYPES = [
 /**
  * POST /api/register/payment  (multipart/form-data)
  *
- * Fields: `file` (the payment screenshot) and `registrationId` (from the
- * /api/register response). Uploads the file to Supabase Storage under the
- * `payments/` prefix and links its public URL to the registration row.
+ * Fields: `file` (the payment screenshot) and one `registrationId` per event
+ * (from the /api/register response). Uploads the file to Supabase Storage under the
+ * `payments/` prefix and links its public URL to those registration rows.
  */
 export async function POST(request: Request) {
   let form: FormData;
@@ -29,7 +29,9 @@ export async function POST(request: Request) {
   }
 
   const file = form.get("file");
-  const registrationId = form.get("registrationId");
+  const registrationIds = form
+    .getAll("registrationId")
+    .filter((id): id is string => typeof id === "string" && id !== "");
 
   if (!(file instanceof File)) {
     return NextResponse.json(
@@ -61,8 +63,7 @@ export async function POST(request: Request) {
   const ext =
     (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") ||
     "jpg";
-  const idPart =
-    typeof registrationId === "string" && registrationId ? registrationId : "unlinked";
+  const idPart = registrationIds[0] ?? "unlinked";
   const path = `payments/${idPart}-${Date.now()}.${ext}`;
 
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -84,11 +85,11 @@ export async function POST(request: Request) {
   const url = pub?.publicUrl ?? null;
 
   // Best-effort: link the screenshot to the registration record.
-  if (typeof registrationId === "string" && registrationId) {
+  if (registrationIds.length > 0) {
     const { error: updateError } = await supabase
       .from("registrations")
       .update({ payment_url: url })
-      .eq("id", registrationId);
+      .in("id", registrationIds);
     if (updateError) {
       console.error("Linking payment to registration failed:", updateError.message);
     }

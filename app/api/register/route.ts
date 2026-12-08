@@ -32,43 +32,51 @@ export async function POST(request: Request) {
   const data = parsed.data;
   const content = await getSiteContent();
 
-  // The submitted event is the competition name; use it directly.
-  const eventTitle = data.event || "your event";
-  const categoryName = getFestCategory(data.categoryId)?.name ?? data.categoryId;
+  // Only accept events that are really listed for the chosen category.
+  const category = getFestCategory(data.categoryId);
+  const events = [...new Set(data.events)];
+  if (!category || !events.every((e) => category.events.includes(e))) {
+    return NextResponse.json({ error: "Please select a valid category and event." }, { status: 400 });
+  }
+  const eventTitle = events.join(", ");
 
   const whatsapp = normalizeWhatsapp(data.whatsapp, data.whatsappCountry);
   const supabase = getServiceClient();
 
   let persisted = false;
-  let registrationId: string | null = null;
-  let registrationCode: number | null = null;
+  let registrations: { id: string | null; code: number | null; event: string }[] =
+    events.map((event) => ({ id: null, code: null, event }));
   if (supabase) {
-    // Category and event are stored as human-readable text (driven by
-    // lib/data/festEvents.ts), not as foreign keys. registration_code is
-    // assigned automatically by the DB and read back below.
+    // One row per event, each with its own registration_code (assigned by the
+    // DB), so event lists and video upload keep working per event. A single
+    // insert statement means all rows are saved or none are.
     const { data: inserted, error } = await supabase
       .from("registrations")
-      .insert({
-        full_name: data.fullName,
-        category_name: categoryName,
-        class_year: data.classYear,
-        institution: data.institution || null,
-        whatsapp,
-        event_name: data.event,
-        city: data.city,
-      })
-      .select("id, registration_code")
-      .single();
-    if (error) {
-      console.error("Registration insert failed:", error.message);
+      .insert(
+        events.map((event) => ({
+          full_name: data.fullName,
+          category_name: category.name,
+          class_year: data.classYear,
+          institution: data.institution || null,
+          whatsapp,
+          event_name: event,
+          city: data.city,
+        })),
+      )
+      .select("id, registration_code, event_name");
+    if (error || !inserted) {
+      console.error("Registration insert failed:", error?.message);
       return NextResponse.json(
         { error: "We couldn't save your registration. Please try again." },
         { status: 500 },
       );
     }
     persisted = true;
-    registrationId = inserted?.id ?? null;
-    registrationCode = inserted?.registration_code ?? null;
+    registrations = inserted.map((row) => ({
+      id: row.id,
+      code: row.registration_code,
+      event: row.event_name,
+    }));
   } else {
     // No service key configured (e.g. local dev). Don't block the demo flow.
     console.warn("SUPABASE_SERVICE_ROLE_KEY not set — registration not persisted.");
@@ -79,8 +87,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     persisted,
-    registrationId,
-    registrationCode,
+    registrations,
     fullName: data.fullName,
     eventTitle,
     joinLink: getJoinLink(content),
