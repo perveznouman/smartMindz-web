@@ -97,6 +97,12 @@ alter table registrations add column if not exists payment_url  text;
 alter table registrations add column if not exists video_drive_file_id text;
 alter table registrations add column if not exists video_uploaded_at   timestamptz;
 
+-- Organiser tracking fields, edited by hand in the dashboard (not set by the app).
+-- whatsAppGroupMember is quoted to keep its capital letters.
+alter table registrations add column if not exists notes                 text;
+alter table registrations add column if not exists "whatsAppGroupMember" boolean;
+alter table registrations add column if not exists participating         boolean;
+
 create index if not exists idx_event_categories_category on event_categories(category_id);
 create index if not exists idx_gallery_event on gallery_photos(event_id);
 
