@@ -1,7 +1,8 @@
 -- Republic Fest 2k27: run once in the Supabase SQL editor (staging, then production).
 -- Deploy the matching code first: the banner is served by the site itself.
 
-update events set status = 'past' where id = 'evt-independce-fest-2026';
+update events set status = 'past', title = 'Independence Fiesta 2k26'
+  where id = 'evt-independce-fest-2026';
 
 insert into events (id, slug, title, description, event_date, location, status, cover_url) values
   ('evt-republic-fest-2027','republic-fest-2027','Republic Fest 2k27',
