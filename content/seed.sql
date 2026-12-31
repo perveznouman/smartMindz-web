@@ -103,6 +103,16 @@ alter table registrations add column if not exists notes                 text;
 alter table registrations add column if not exists "whatsAppGroupMember" boolean;
 alter table registrations add column if not exists participating         boolean;
 
+-- One registration per WhatsApp number + name + event + class + school,
+-- ignoring capitals and extra spaces (same rule as lib/data/duplicates.ts).
+create unique index if not exists registrations_no_duplicates on registrations (
+  whatsapp,
+  (lower(btrim(regexp_replace(full_name, '\s+', ' ', 'g')))),
+  event_name,
+  (lower(btrim(coalesce(class_year, '')))),
+  (lower(btrim(regexp_replace(coalesce(institution, ''), '\s+', ' ', 'g'))))
+);
+
 create index if not exists idx_event_categories_category on event_categories(category_id);
 create index if not exists idx_gallery_event on gallery_photos(event_id);
 

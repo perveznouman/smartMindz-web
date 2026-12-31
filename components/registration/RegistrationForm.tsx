@@ -39,6 +39,22 @@ type SuccessState = {
   contact: string;
 };
 
+type Result = SuccessState["registrations"][number] & {
+  status: "new" | "unpaid" | "paid";
+  updated?: boolean;
+};
+
+/** Shown when some chosen events were already registered. */
+type Notice = Omit<SuccessState, "registrations" | "eventTitle"> & {
+  registrations: Result[];
+};
+
+/** Registered before with a different class or school. */
+type Conflicts = {
+  values: RegistrationFormValues;
+  rows: { event: string; classYear: string | null; institution: string | null }[];
+};
+
 const CITY_OPTIONS = registrationData.cities;
 
 /**
@@ -85,6 +101,9 @@ export function RegistrationForm({
   const payment = useMemo(() => getPaymentConfig(content), [content]);
   const [serverError, setServerError] = useState<string | null>(null);
   const [success, setSuccess] = useState<SuccessState | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [conflicts, setConflicts] = useState<Conflicts | null>(null);
+  const [resolving, setResolving] = useState(false);
   // Tracks the City dropdown selection; "Other" reveals the free-text input.
   const [cityChoice, setCityChoice] = useState("");
   // Post-registration payment step.
@@ -165,31 +184,52 @@ export function RegistrationForm({
       .catch(() => setJoinQrUrl(null));
   }, [success, paymentUploaded]);
 
-  async function onSubmit(values: RegistrationFormValues) {
+  /** Move to the payment step with the rows that still need paying. */
+  function startPayment(from: Notice) {
+    const due = from.registrations.filter((r) => r.status !== "paid");
+    setSuccess({ ...from, registrations: due, eventTitle: due.map((r) => r.event).join(", ") });
+    setNotice(null);
+    onRegistrationStart?.();
+  }
+
+  async function onSubmit(values: RegistrationFormValues, correction?: "update" | "keep") {
     setServerError(null);
     try {
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, correction }),
       });
       const data = await res.json();
+      if (data.conflicts) {
+        setConflicts({ values, rows: data.conflicts });
+        return;
+      }
+      setConflicts(null);
       if (!res.ok) {
         setServerError(data.error ?? "Something went wrong. Please try again.");
         return;
       }
-      setSuccess({
+      const result: Notice = {
         registrations: data.registrations,
         classYear: values.classYear,
         fullName: data.fullName ?? "Friend",
-        eventTitle: data.eventTitle,
         joinLink: data.joinLink,
         contact: data.contact,
-      });
-      onRegistrationStart?.();
+      };
+      if (result.registrations.every((r) => r.status === "new")) startPayment(result);
+      else setNotice(result);
     } catch {
+      setConflicts(null);
       setServerError("Network error. Please check your connection and retry.");
     }
+  }
+
+  async function resolveConflicts(correction: "update" | "keep") {
+    if (!conflicts) return;
+    setResolving(true);
+    await onSubmit(conflicts.values, correction);
+    setResolving(false);
   }
 
   const allSelected =
@@ -242,6 +282,20 @@ export function RegistrationForm({
         setUploadError(data.error ?? "Upload failed. Please try again.");
         return;
       }
+      // Codes of earlier, unpaid registrations arrive only now.
+      const codes = new Map<string, number>(
+        (data.registrations ?? []).map((r: { id: string; code: number }) => [r.id, r.code]),
+      );
+      setSuccess(
+        (current) =>
+          current && {
+            ...current,
+            registrations: current.registrations.map((r) => ({
+              ...r,
+              code: (r.id && codes.get(r.id)) || r.code,
+            })),
+          },
+      );
       setPaymentUploaded(true);
       onRegistrationComplete?.();
     } catch {
@@ -249,6 +303,119 @@ export function RegistrationForm({
     } finally {
       setUploading(false);
     }
+  }
+
+  // Registered before with another class or school: correct it, or keep it.
+  if (conflicts) {
+    const { values } = conflicts;
+    const describe = (classYear: string | null, school: string | null | undefined) =>
+      [classYear, school].filter(Boolean).join(", ");
+    return (
+      <div className="text-center">
+        <h3 className="text-2xl font-bold font-display">Already registered</h3>
+        {conflicts.rows.map((row) => (
+          <div key={row.event} className="mt-4 rounded-2xl border border-brand/30 bg-brand/5 p-4 text-left text-sm">
+            <p className="text-content">
+              <strong>{toTitleCase(values.fullName)}</strong> is already registered for{" "}
+              <strong>{row.event}</strong>.
+            </p>
+            <p className="mt-2 text-content-muted">
+              Registered: {describe(row.classYear, row.institution)}
+            </p>
+            <p className="text-content-muted">
+              You entered: {describe(values.classYear, values.institution)}
+            </p>
+          </div>
+        ))}
+        <button
+          type="button"
+          disabled={resolving}
+          onClick={() => resolveConflicts("update")}
+          className="btn-primary mt-5 w-full px-6 py-3 text-base"
+        >
+          {resolving && <Loader2 className="h-5 w-5 animate-spin" />}
+          Update my registration
+        </button>
+        <button
+          type="button"
+          disabled={resolving}
+          onClick={() => resolveConflicts("keep")}
+          className="btn-outline mt-3 w-full"
+        >
+          Keep the old one
+        </button>
+      </div>
+    );
+  }
+
+  // Some chosen events were already registered.
+  if (notice) {
+    const name = toTitleCase(notice.fullName);
+    const list = (rows: Result[]) => rows.map((r) => r.event).join(", ");
+    const paid = notice.registrations.filter((r) => r.status === "paid");
+    const unpaid = notice.registrations.filter((r) => r.status === "unpaid");
+    const fresh = notice.registrations.filter((r) => r.status === "new");
+    const due = unpaid.length + fresh.length;
+    const corrected = paid.filter((r) => r.updated);
+    return (
+      <div className="text-center">
+        <h3 className="text-2xl font-bold font-display">Already registered</h3>
+        {notice.registrations.some((r) => r.updated) && (
+          <p className="mt-3 text-sm text-success">Your class and school details are updated.</p>
+        )}
+        {paid.length > 0 && (
+          <p className="mt-3 text-sm text-content">
+            <strong>{name}</strong> has already been registered for <strong>{list(paid)}</strong>.
+          </p>
+        )}
+        {unpaid.length > 0 && (
+          <p className="mt-3 text-sm text-content">
+            <strong>{name}</strong> has already been registered for <strong>{list(unpaid)}</strong>.
+            However, payment details are missing.
+          </p>
+        )}
+        {fresh.length > 0 && (
+          <p className="mt-3 text-sm text-content">
+            Newly registered: <strong>{list(fresh)}</strong>.
+          </p>
+        )}
+        {corrected.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              downloadInvoice({
+                fullName: name,
+                classYear: notice.classYear,
+                amount: payment.amount,
+                items: corrected,
+                date: new Date().toLocaleDateString("en-IN"),
+              })
+            }
+            className="btn-outline mt-4 w-full text-sm"
+          >
+            Download corrected invoice
+          </button>
+        )}
+        {due > 0 && (
+          <button
+            type="button"
+            onClick={() => startPayment(notice)}
+            className="btn-primary mt-5 w-full px-6 py-3 text-base"
+          >
+            Pay now ₹{payment.amount * due}
+          </button>
+        )}
+        <p className="mt-4 text-xs text-content-muted">
+          Questions? Message us on WhatsApp at{" "}
+          <span className="font-medium text-content">{notice.contact}</span>.
+        </p>
+        {onClose && (
+          <button type="button" onClick={onClose} className="btn-ghost mt-3 w-full">
+            Close
+          </button>
+        )}
+      </div>
+    );
   }
 
   // Step 2 — payment uploaded: reveal the WhatsApp group link.
@@ -493,7 +660,7 @@ export function RegistrationForm({
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit((values) => onSubmit(values))} className="space-y-4" noValidate>
         <div>
           <label htmlFor="fullName" className="label-field">Full name</label>
           <input id="fullName" type="text" autoComplete="name" className="input-field" placeholder="Your full name" {...register("fullName")} />

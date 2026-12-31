@@ -18,7 +18,8 @@ const ALLOWED_TYPES = [
  *
  * Fields: `file` (the payment screenshot) and one `registrationId` per event
  * (from the /api/register response). Uploads the file to Supabase Storage under the
- * `payments/` prefix and links its public URL to those registration rows.
+ * `payments/` prefix and links its public URL to those registration rows. Rows that already have a
+ * screenshot are never overwritten. Returns the codes of the rows it linked.
  */
 export async function POST(request: Request) {
   let form: FormData;
@@ -60,6 +61,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, persisted: false, url: null });
   }
 
+  if (registrationIds.length > 0) {
+    const { data: unpaid, error } = await supabase
+      .from("registrations")
+      .select("id")
+      .in("id", registrationIds)
+      .is("payment_url", null);
+    if (error) {
+      console.error("Payment lookup failed:", error.message);
+      return uploadFailed();
+    }
+    if (unpaid.length === 0) {
+      return NextResponse.json(
+        { error: "A payment screenshot was already received for this registration." },
+        { status: 409 },
+      );
+    }
+  }
+
   const ext =
     (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") ||
     "jpg";
@@ -84,16 +103,27 @@ export async function POST(request: Request) {
   const { data: pub } = supabase.storage.from(supabaseBucket).getPublicUrl(path);
   const url = pub?.publicUrl ?? null;
 
-  // Best-effort: link the screenshot to the registration record.
+  let registrations: { id: string; code: number }[] = [];
   if (registrationIds.length > 0) {
-    const { error: updateError } = await supabase
+    const { data: linked, error: updateError } = await supabase
       .from("registrations")
       .update({ payment_url: url })
-      .in("id", registrationIds);
+      .in("id", registrationIds)
+      .is("payment_url", null)
+      .select("id, registration_code");
     if (updateError) {
       console.error("Linking payment to registration failed:", updateError.message);
+      return uploadFailed();
     }
+    registrations = linked.map((row) => ({ id: row.id, code: row.registration_code }));
   }
 
-  return NextResponse.json({ ok: true, persisted: true, url });
+  return NextResponse.json({ ok: true, persisted: true, url, registrations });
+}
+
+function uploadFailed() {
+  return NextResponse.json(
+    { error: "We couldn't upload your screenshot. Please try again." },
+    { status: 500 },
+  );
 }
