@@ -28,43 +28,43 @@
     {
       "id": "category-1",
       "name": "Category 1",
-      "events": ["Rhymes Recitation (Online)", "Fancy Dress (Online)", "Colouring (Offline)"],
+      "events": ["Rhymes (Online)", "Connecting Dots (Offline)"],
       "classYears": ["Pre KG", "LKG", "UKG"]
     },
     {
       "id": "category-2",
       "name": "Category 2",
-      "events": ["Show & Tell (Online)", "Fancy Dress (Online)", "Colouring (Offline)"],
+      "events": ["Fancy Dress (Online)", "Colouring (Offline)"],
       "classYears": ["1st", "2nd", "3rd"]
     },
     {
       "id": "category-3",
       "name": "Category 3",
-      "events": ["Best out of Waste (Online)", "Smart Talks (Online)", "Handwriting (Offline)"],
+      "events": ["Speech (Online)", "Handwriting (Offline)"],
       "classYears": ["4th", "5th"]
     },
     {
       "id": "category-4",
       "name": "Category 4",
-      "events": ["News Anchoring (Online)", "Speech (Offline)", "Creative Drawing (Offline)"],
+      "events": ["Drawing (Offline)", "Speech (Online)"],
       "classYears": ["6th", "7th", "8th"]
     },
     {
       "id": "category-5",
       "name": "Category 5",
-      "events": ["Short Film (Online)", "Essay Writing (Offline)", "Speech (Offline)"],
+      "events": ["Speech (Offline)", "Best Out of Waste (Offline)"],
       "classYears": ["9th", "10th", "11th", "12th"]
     },
     {
       "id": "category-6",
       "name": "Category 6",
-      "events": ["Smart Tank (Online)", "Poster Presentation (Offline)", "Speech (Offline)", "JAM (Offline)"],
+      "events": ["Speech (Offline)", "Poster Presentation (Offline)"],
       "classYears": ["Diploma 1st", "Diploma 2nd", "Diploma 3rd", "UG 1st", "UG 2nd", "UG 3rd", "PG 1st", "PG 2nd", "Other"]
     },
     {
       "id": "category-7",
       "name": "Category 7",
-      "events": ["DIY Creative Ideas (Online)", "Poster Presentation (Offline)", "Quiz (Offline)"],
+      "events": ["Creative Arts (Offline)", "Women Entrepreneurship (Offline)", "Quiz (Offline)", "Digital Skills - AI Product Pitch (Online)"],
       "classYears": ["Open Category"]
     }
   ]

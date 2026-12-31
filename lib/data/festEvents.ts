@@ -1,5 +1,5 @@
 /**
- * Independence Fest — registration categories, events, and class/year options.
+ * Republic Fest — registration categories, events, and class/year options.
  *
  * Imports from registration-data.json. To add/edit categories, events, or classes,
  * edit that JSON file directly — no TypeScript syntax required.
@@ -44,4 +44,4 @@ export function getOnlineEvents(categoryId: string): string[] {
  * belongs to — currently there is only ever one live fest. When the next
  * fest launches, this id, registration-data.json and content/seed.sql all
  * need updating together. */
-export const FEST_EVENT_ID = "evt-independce-fest-2026";
+export const FEST_EVENT_ID = "evt-republic-fest-2027";

@@ -165,10 +165,10 @@ on conflict (id) do update set name = excluded.name, sort_order = excluded.sort_
 -- `smartmindz` bucket (uploaded manually via the dashboard). Gallery photos are
 -- separate and populated by `npm run upload-gallery`.
 insert into events (id, slug, title, description, event_date, location, status, cover_url) values
-  ('evt-independce-fest-2026','indipendence-fest-2027','Independance Fiesta 2k26',
-   'Full of talents — our upcoming celebration of creativity and skill across speeches, writing and the arts, with guaranteed certificates, trophies and grand felicitations.',
-   '2026-08-15','Vaniyambadi, Tamil Nadu','upcoming',
-   'https://daqtsgojquekveqnfsqq.supabase.co/storage/v1/object/public/smartmindz/banners/IndFiesta27banner.jpeg'),
+  ('evt-republic-fest-2027','republic-fest-2027','Republic Fest 2k27',
+   'SmartMindz in collaboration with Anjuman E Khuddamul Islam. Online and offline competitions for Pre KG to college, plus an open category, with prizes and certificates for all participants.',
+   '2027-01-24','Vaniyambadi, Tamil Nadu','upcoming',
+   '/banners/republic-fest-2027.jpg'),
   ('evt-republic-fest-2026','republic-fest-2026','Republic Fest 2026',
    'Our flagship celebration of talent — 1000+ vibrant participants across speeches, debates, essays, posters, drawing and calligraphy.',
    '2026-01-26','Vaniyambadi, Tamil Nadu','past',
@@ -188,7 +188,7 @@ on conflict (id) do update set
 insert into event_categories (event_id, category_id)
 select e.id, c.id
 from events e cross join categories c
-where e.id in ('evt-independce-fest-2026','evt-republic-fest-2026','mindspark-2025')
+where e.id in ('evt-republic-fest-2027','evt-republic-fest-2026','mindspark-2025')
 on conflict do nothing;
 
 -- ---- Seed: team ------------------------------------------------------------

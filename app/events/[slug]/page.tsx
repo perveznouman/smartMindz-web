@@ -52,7 +52,7 @@ export default async function EventDetailPage({ params }: Props) {
       {/* Cover */}
       <div className="relative h-64 w-full overflow-hidden bg-surface-2 sm:h-80 lg:h-96">
         {event.coverUrl && (
-          <Image src={event.coverUrl} alt={event.title} fill priority className="object-cover" sizes="100vw" />
+          <Image src={event.coverUrl} alt={event.title} fill priority className="object-cover object-top" sizes="100vw" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
         <div className="container-page absolute inset-x-0 bottom-0 pb-8">

@@ -31,16 +31,15 @@ export const fallbackCategories: Category[] = [
 
 export const fallbackEvents: EventItem[] = [
   {
-    id: "evt-independce-fest-2026",
-    slug: "independence-fest-2026",
-    title: "Independence Fiesta 2k26",
+    id: "evt-republic-fest-2027",
+    slug: "republic-fest-2027",
+    title: "Republic Fest 2k27",
     description:
-      "Full of talents — our upcoming celebration of creativity and skill across speeches, writing and the arts, with guaranteed certificates, trophies and grand felicitations.",
-    eventDate: "2026-08-15",
+      "SmartMindz in collaboration with Anjuman E Khuddamul Islam. Online and offline competitions for Pre KG to college, plus an open category, with prizes and certificates for all participants.",
+    eventDate: "2027-01-24",
     location: "Vaniyambadi, Tamil Nadu",
     status: "upcoming",
-    coverUrl:
-      "https://daqtsgojquekveqnfsqq.supabase.co/storage/v1/object/public/smartmindz/banners/IndFiesta27banner.jpeg",
+    coverUrl: "/banners/republic-fest-2027.jpg",
     categoryIds: [],
   },
   {
@@ -128,17 +127,17 @@ export const fallbackSiteContent: SiteContent = {
   // Until then we fall back to a direct chat with the contact number.
   whatsappGroupLink: "https://wa.me/919600707610",
   email: null,
-  secondaryPhone: null,
+  secondaryPhone: "+91-9629051761",
   secondaryEmail: null,
-  countdownTitle: "Independence 2k26 Registration closes in",
-  countdownTarget: "2026-08-15T09:00:00+05:30",
+  countdownTitle: "Republic Fest 2k27 registration closes in",
+  countdownTarget: "2027-01-17T23:59:00+05:30",
   registrationOpen: true,
-  registrationClosesAt: null,
-  paymentAmount: 1,
+  registrationClosesAt: "2027-01-17T23:59:00+05:30",
+  paymentAmount: 100,
   paymentUpiId: "perveznouman@okicici",
   paymentPayeeName: "Nouman Pervez",
   paymentNote: "SmartMindz Registration",
   videoUploadEnabled: false,
-  videoUploadClosesAt: null,
+  videoUploadClosesAt: "2027-01-19T23:59:00+05:30",
   videoUploadFolders: {},
 };
