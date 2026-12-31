@@ -61,17 +61,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, persisted: false, url: null });
   }
 
-  if (registrationIds.length > 0) {
-    const { data: unpaid, error } = await supabase
-      .from("registrations")
-      .select("id")
-      .in("id", registrationIds)
-      .is("payment_url", null);
-    if (error) {
-      console.error("Payment lookup failed:", error.message);
-      return uploadFailed();
+  // A bulk upload can carry hundreds of ids, too many for one query URL.
+  const batches: string[][] = [];
+  for (let i = 0; i < registrationIds.length; i += 100) {
+    batches.push(registrationIds.slice(i, i + 100));
+  }
+
+  if (batches.length > 0) {
+    let unpaid = 0;
+    for (const batch of batches) {
+      const { data, error } = await supabase
+        .from("registrations")
+        .select("id")
+        .in("id", batch)
+        .is("payment_url", null);
+      if (error) {
+        console.error("Payment lookup failed:", error.message);
+        return uploadFailed();
+      }
+      unpaid += data.length;
     }
-    if (unpaid.length === 0) {
+    if (unpaid === 0) {
       return NextResponse.json(
         { error: "A payment screenshot was already received for this registration." },
         { status: 409 },
@@ -103,19 +113,19 @@ export async function POST(request: Request) {
   const { data: pub } = supabase.storage.from(supabaseBucket).getPublicUrl(path);
   const url = pub?.publicUrl ?? null;
 
-  let registrations: { id: string; code: number }[] = [];
-  if (registrationIds.length > 0) {
+  const registrations: { id: string; code: number }[] = [];
+  for (const batch of batches) {
     const { data: linked, error: updateError } = await supabase
       .from("registrations")
       .update({ payment_url: url })
-      .in("id", registrationIds)
+      .in("id", batch)
       .is("payment_url", null)
       .select("id, registration_code");
     if (updateError) {
       console.error("Linking payment to registration failed:", updateError.message);
       return uploadFailed();
     }
-    registrations = linked.map((row) => ({ id: row.id, code: row.registration_code }));
+    registrations.push(...linked.map((row) => ({ id: row.id, code: row.registration_code })));
   }
 
   return NextResponse.json({ ok: true, persisted: true, url, registrations });

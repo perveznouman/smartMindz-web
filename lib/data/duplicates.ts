@@ -20,30 +20,23 @@ export interface ExistingRegistration {
   video_drive_file_id: string | null;
 }
 
+export const EXISTING_COLUMNS =
+  "id, registration_code, full_name, class_year, institution, event_name, payment_url, video_drive_file_id";
+
+type Candidate = {
+  fullName: string;
+  classYear: string;
+  institution: string | undefined;
+  events: string[];
+};
+
 /**
  * Sorts the requested events into: already registered exactly (`same`),
  * registered with a different class or school (`changed`), and new (`fresh`).
+ * `existing` holds the rows stored for this WhatsApp number.
  */
-export async function findDuplicates(
-  supabase: SupabaseClient,
-  input: {
-    whatsapp: string;
-    fullName: string;
-    classYear: string;
-    institution: string | undefined;
-    events: string[];
-  },
-) {
-  const { data, error } = await supabase
-    .from("registrations")
-    .select(
-      "id, registration_code, full_name, class_year, institution, event_name, payment_url, video_drive_file_id",
-    )
-    .eq("whatsapp", input.whatsapp)
-    .in("event_name", input.events);
-  if (error) throw new Error(error.message);
-
-  const sameName = (data as ExistingRegistration[]).filter(
+export function sortDuplicates(existing: ExistingRegistration[], input: Candidate) {
+  const sameName = existing.filter(
     (row) => normalizeText(row.full_name) === normalizeText(input.fullName),
   );
 
@@ -65,4 +58,17 @@ export async function findDuplicates(
     else fresh.push(event);
   }
   return { same, changed, fresh };
+}
+
+export async function findDuplicates(
+  supabase: SupabaseClient,
+  input: Candidate & { whatsapp: string },
+) {
+  const { data, error } = await supabase
+    .from("registrations")
+    .select(EXISTING_COLUMNS)
+    .eq("whatsapp", input.whatsapp)
+    .in("event_name", input.events);
+  if (error) throw new Error(error.message);
+  return sortDuplicates(data as ExistingRegistration[], input);
 }
