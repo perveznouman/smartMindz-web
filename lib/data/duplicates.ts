@@ -1,13 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { normalizeText } from "./text";
 
 /**
  * A registration is a duplicate when WhatsApp number, name, event, class and
  * school all match, ignoring capitals and extra spaces. The same rule is
  * enforced by the `registrations_no_duplicates` index in content/seed.sql.
  */
-export const normalizeText = (value: string | null | undefined) =>
-  (value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+export { normalizeText };
 
 export interface ExistingRegistration {
   id: string;

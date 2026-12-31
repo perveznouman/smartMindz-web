@@ -2,6 +2,7 @@ import "server-only";
 import { festCategories, type FestCategory } from "@/lib/data/festEvents";
 import { COUNTRIES, DEFAULT_COUNTRY_CODE } from "@/lib/data/countries";
 import { normalizeText } from "@/lib/data/duplicates";
+import { listedSchool } from "@/lib/data/schools";
 import { registrationSchema, normalizeWhatsapp } from "@/lib/validation/registration";
 import type { BulkInputRow } from "./types";
 
@@ -66,7 +67,7 @@ export function parseRow(input: BulkInputRow): ParsedRow | { error: string } {
     fullName: input.name,
     categoryId: category.id,
     classYear,
-    institution: isOpenCategory ? "" : input.school,
+    institution: isOpenCategory ? "" : listedSchool(input.school),
     whatsappCountry: country?.code ?? DEFAULT_COUNTRY_CODE,
     whatsapp: input.whatsapp,
     events: [...events],

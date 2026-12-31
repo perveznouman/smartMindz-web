@@ -22,6 +22,7 @@ import {
   type Invoice,
 } from "@/lib/invoice";
 import { PaymentPanel } from "./PaymentPanel";
+import { SchoolPicker } from "./SchoolPicker";
 import type { SiteContent } from "@/lib/types";
 
 type SuccessState = {
@@ -70,6 +71,8 @@ export function RegistrationForm({
   const [resolving, setResolving] = useState(false);
   // Tracks the City dropdown selection; "Other" reveals the free-text input.
   const [cityChoice, setCityChoice] = useState("");
+  // "Other" was picked in the school list, so the name is typed.
+  const [schoolOther, setSchoolOther] = useState(false);
   const [paymentUploaded, setPaymentUploaded] = useState(false);
   const [joinQrUrl, setJoinQrUrl] = useState<string | null>(null);
   const {
@@ -77,6 +80,7 @@ export function RegistrationForm({
     handleSubmit,
     watch,
     setValue,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<RegistrationFormValues>({
     resolver: zodResolver(registrationSchema),
@@ -95,6 +99,7 @@ export function RegistrationForm({
   const selectedCategory = watch("categoryId");
   const selectedEvents = watch("events");
   const selectedClassYear = watch("classYear");
+  const selectedSchool = watch("institution") ?? "";
   const selectedCountry = watch("whatsappCountry");
   const activeCountry = getCountry(selectedCountry) ?? getCountry(DEFAULT_COUNTRY_CODE)!;
 
@@ -120,6 +125,7 @@ export function RegistrationForm({
     }
     if (isOpenCategory) {
       setValue("institution", "");
+      setSchoolOther(false);
     }
   }, [activeCategory, selectedEvents, selectedClassYear, isOpenCategory, setValue]);
 
@@ -141,6 +147,10 @@ export function RegistrationForm({
 
   async function onSubmit(values: RegistrationFormValues, correction?: "update" | "keep") {
     setServerError(null);
+    if (schoolOther && !values.institution?.trim()) {
+      setError("institution", { message: "Please enter your school name" });
+      return;
+    }
     try {
       const res = await fetch("/api/register", {
         method: "POST",
@@ -547,7 +557,14 @@ export function RegistrationForm({
         {!isOpenCategory && (
           <div>
             <label htmlFor="institution" className="label-field">School / Institution</label>
-            <input id="institution" type="text" className="input-field" placeholder="School, college or organisation" {...register("institution")} />
+            <SchoolPicker
+              value={selectedSchool}
+              other={schoolOther}
+              onChange={(school, other) => {
+                setSchoolOther(other);
+                setValue("institution", school, { shouldValidate: !other || !!school });
+              }}
+            />
             {errors.institution && <p className="mt-1 text-xs text-danger">{errors.institution.message}</p>}
           </div>
         )}

@@ -3,6 +3,7 @@
  * only when needed, to keep it out of the main bundle.
  */
 import { festCategories } from "@/lib/data/festEvents";
+import { SCHOOLS } from "@/lib/data/schools";
 import { BULK_MAX_ROWS, type BulkInputRow, type BulkRow } from "./types";
 
 type Field = Exclude<keyof BulkInputRow, "row" | "where" | "events">;
@@ -161,7 +162,7 @@ export async function downloadTemplate() {
   help.addRows([
     ["Use the tab for the participant's category. One row per participant."],
     ["WhatsApp number: the participant's or the coordinator's. Outside India, start with + and the country code."],
-    ["School: leave empty for Open Category."],
+    ["School: copy the name from the Schools tab, or type it if not listed. Leave empty for Open Category."],
     ['Events: one per Event column, or choose "All" in Event 1.'],
     ["Using Numbers? Before uploading, choose File > Export To > Excel."],
     [],
@@ -203,6 +204,12 @@ export async function downloadTemplate() {
       );
     }
   }
+
+  // Too long for a dropdown inside the file, so the names are listed to copy.
+  const schools = workbook.addWorksheet("Schools");
+  schools.columns = [{ header: "School", width: 64 }];
+  schools.addRows(SCHOOLS.map((school) => [school]));
+  schools.getRow(1).font = { bold: true };
 
   await save(workbook, "SmartMindz-bulk-registration.xlsx");
 }
