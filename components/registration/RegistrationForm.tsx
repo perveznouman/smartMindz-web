@@ -57,11 +57,14 @@ export function RegistrationForm({
   onClose,
   onRegistrationStart,
   onRegistrationComplete,
+  accessKey,
 }: {
   content: SiteContent;
   onClose?: () => void;
   onRegistrationStart?: () => void;
   onRegistrationComplete?: () => void;
+  /** Set on the private link, so the group upload works there too. */
+  accessKey?: string;
 }) {
   const payment = useMemo(() => getPaymentConfig(content), [content]);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -655,7 +658,7 @@ export function RegistrationForm({
 
         <p className="text-center text-xs text-content-muted">
           Registering a group?{" "}
-          <Link href="/bulk-registration" onClick={onClose} className="font-medium text-brand underline">
+          <Link href={accessKey ? `/bulk-registration?key=${accessKey}` : "/bulk-registration"} onClick={onClose} className="font-medium text-brand underline">
             Upload a spreadsheet
           </Link>
         </p>

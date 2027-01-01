@@ -12,6 +12,7 @@ import { parseRow, type ParsedRow } from "@/lib/bulk/rows";
 import { BULK_MAX_ROWS, type BulkRow } from "@/lib/bulk/types";
 import { getJoinLink, sendConfirmation } from "@/lib/notify/whatsapp";
 import { isRegistrationOpen } from "@/lib/utils";
+import { hasPrivateAccess } from "@/lib/registrationAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ const bodySchema = z.object({
   confirm: z.boolean(),
   /** Per row number, for rows stored with a different class or school. */
   choices: z.record(z.enum(["update", "keep"])).default({}),
+  /** From the private link; allows saving while registration is closed. */
+  key: z.string().max(200).optional(),
 });
 
 /**
@@ -47,10 +50,10 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return fail(`Send between 1 and ${BULK_MAX_ROWS} rows.`, 400);
-  const { rows, confirm, choices } = body.data;
+  const { rows, confirm, choices, key } = body.data;
 
   const content = await getSiteContent();
-  if (!isRegistrationOpen(content)) return fail("Registrations are closed.", 403);
+  if (!hasPrivateAccess(key) && !isRegistrationOpen(content)) return fail("Registrations are closed.", 403);
   const supabase = getServiceClient();
   if (!supabase) return fail("Bulk registration isn't available right now.", 503);
 

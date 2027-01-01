@@ -26,7 +26,13 @@ const STATUS: Record<BulkEntry["status"], string> = {
 
 const isDue = (entry: BulkEntry) => entry.status === "new" || entry.status === "unpaid";
 
-export function BulkRegistration({ content }: { content: SiteContent }) {
+export function BulkRegistration({
+  content,
+  accessKey,
+}: {
+  content: SiteContent;
+  accessKey?: string;
+}) {
   const payment = useMemo(() => getPaymentConfig(content), [content]);
   const [input, setInput] = useState<BulkInputRow[]>([]);
   const [preview, setPreview] = useState<Reply | null>(null);
@@ -40,7 +46,7 @@ export function BulkRegistration({ content }: { content: SiteContent }) {
     const res = await fetch("/api/register/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rows, confirm, choices: confirm ? choices : {} }),
+      body: JSON.stringify({ rows, confirm, choices: confirm ? choices : {}, key: accessKey }),
     });
     const data = await res.json();
     if (!res.ok) {
